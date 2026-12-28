@@ -25,7 +25,7 @@ export const config = {
   allowPrivateSources: env.ALLOW_PRIVATE_SOURCES === 'true',
   workerMs: Number(env.WORKER_INTERVAL_MS || 15000),
   lockAfterMs: Number(env.LOCK_CHECK_MS || 20 * 60000),
-  buffer: { key: (env.BUFFER_API_KEY || '').trim(), api: env.BUFFER_API_URL || 'https://api.buffer.com', pollMs: Number(env.TIKTOK_POLL_MS || 60000) },
+  buffer: { key: (env.BUFFER_API_KEY || '').trim(), api: env.BUFFER_API_URL || 'https://api.buffer.com', pollMs: Number(env.TIKTOK_POLL_MS || 60000), statsMs: Number(env.TIKTOK_STATS_MS || 3600000) },
   google: {
     auth: env.GOOGLE_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
     token: env.GOOGLE_TOKEN_URL || 'https://oauth2.googleapis.com/token',

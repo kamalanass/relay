@@ -11,6 +11,7 @@ import * as auth from './auth.js'
 import * as service from './service.js'
 import * as yt from './youtube.js'
 import * as tiktok from './tiktok.js'
+import { analytics as tiktokAnalytics } from './tiktok-stats.js'
 import { save, mediaPath } from './media.js'
 import { pages } from './pages.js'
 import { handleMcp } from './mcp.js'
@@ -132,6 +133,7 @@ route('/videos', service.videos)
 route('/retention', service.retention)
 route('/competitors', service.competitors)
 route('/tiktok', tiktok.list)
+route('/tiktok/analytics', tiktokAnalytics)
 const wake = value => {
   tick().catch(error => console.error(error.message))
   return value

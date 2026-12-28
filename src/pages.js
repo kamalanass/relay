@@ -36,7 +36,8 @@ export const pages = {
 <li>Planned videos: title, description, tags, dates, status and source link. Uploaded files are deleted once sent to YouTube, and to TikTok if chosen. Files left unused are deleted after about a day.</li>
 <li>The name, handle and picture link of the channels added for comparison, refreshed every few hours.</li>
 <li>Sign-in sessions and the list of approved apps.</li></ul>
-<p>Statistics and Analytics reports are not stored. They are kept in memory for up to one hour to avoid repeated requests.</p>
+<p>For videos sent to TikTok, Relay stores the daily statistics it receives from Buffer: views, likes, comments, shares and watch time.</p>
+<p>YouTube statistics and Analytics reports are not stored. They are kept in memory for up to one hour to avoid repeated requests.</p>
 <h2>How data is used and shared</h2>
 <p>Data is used only to plan videos and show statistics to the owner. It is not sold and not used for advertising. It goes to YouTube to carry out the owner's requests, to the hosting provider that runs the server, to Buffer for videos the owner also sends to TikTok (the video and its caption, never YouTube data), and to an AI assistant only if the owner has approved that connection.</p>
 <p>Relay's use of information received from Google APIs follows the ${link('https://developers.google.com/terms/api-services-user-data-policy', 'Google API Services User Data Policy')}, including the Limited Use requirements.</p>

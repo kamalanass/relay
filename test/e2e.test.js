@@ -19,7 +19,7 @@ async function boot(port, googlePort, options) {
   const base = `http://localhost:${port}`
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'relay-'))
   const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 'src/server.js'], {
-    env: { ...process.env, ...mockEnv(google.base), DATA_DIR: dir, ADMIN_PASSWORD: PASS, REVIEW_PASSWORD: 'reviewer password 1', BASE_URL: base, PORT: String(port), WORKER_INTERVAL_MS: '300', LOCK_CHECK_MS: '1500', BUFFER_API_KEY: buffer ? 'buffer-key' : '', BUFFER_API_URL: buffer?.base || '', TIKTOK_POLL_MS: '300' },
+    env: { ...process.env, ...mockEnv(google.base), DATA_DIR: dir, ADMIN_PASSWORD: PASS, REVIEW_PASSWORD: 'reviewer password 1', BASE_URL: base, PORT: String(port), WORKER_INTERVAL_MS: '300', LOCK_CHECK_MS: '1500', BUFFER_API_KEY: buffer ? 'buffer-key' : '', BUFFER_API_URL: buffer?.base || '', TIKTOK_POLL_MS: '300', TIKTOK_STATS_MS: '0' },
     stdio: ['ignore', 'ignore', 'inherit']
   })
   children.push(child, { kill: () => { google.server.close(); buffer?.server.close() } })
@@ -98,7 +98,7 @@ test('full flow against a simulated YouTube', async t => {
   })
 
   await t.test('tools and analytics', async () => {
-    assert.equal((await mcp.listTools()).tools.length, 18)
+    assert.equal((await mcp.listTools()).tools.length, 19)
     assert.equal((await call('list_channels'))[0].title, 'Demo Kids Channel')
     const a = await call('get_analytics', { days: 28 })
     assert.ok(a.totals.views > 0 && a.previous_totals.views > 0 && a.daily.length >= 25)
@@ -240,6 +240,31 @@ test('publishes on TikTok through Buffer', async t => {
     await until(() => tiktok(b.id), x => x.status === 'published')
     const c = await call('create_tiktok', { caption: 'TOO SPICY', video_url: `${google.base}/clip.mp4` })
     assert.match((await until(() => tiktok(c.id), x => x.status === 'failed')).message, /Guidelines/)
+  })
+
+  await t.test('statistics are read, kept per day and turned into gains', async () => {
+    const empty = await call('get_tiktok_analytics')
+    assert.equal(empty.totals.videos, 3)
+    assert.equal(empty.totals.videos_with_stats, 0)
+    assert.equal(empty.daily.length, 0)
+    const day = n => new Date(Date.now() - n * 86400000).toISOString()
+    buffer.log.freshAt = day(3)
+    const one = await call('get_tiktok_analytics')
+    assert.equal(one.totals.videos_with_stats, 3)
+    assert.ok(one.totals.views > 0)
+    assert.equal(one.totals.avg_watch_seconds, 20)
+    buffer.log.freshAt = day(1)
+    buffer.log.growth = 3
+    const two = await call('get_tiktok_analytics', { days: 7 })
+    assert.equal(two.totals.views, one.totals.views * 3)
+    assert.deepEqual(two.daily.map(d => d.views), [one.totals.views, 0, one.totals.views * 2])
+    assert.equal(two.videos.find(v => v.caption.startsWith('Second')).stats.likes * 10, two.videos.find(v => v.caption.startsWith('Second')).stats.views)
+    buffer.log.mode = 'nostats'
+    const denied = await call('get_tiktok_analytics')
+    assert.match(denied.problem, /insights/)
+    assert.equal(denied.totals.views, two.totals.views)
+    buffer.log.mode = 'ok'
+    assert.equal((await call('get_tiktok_analytics')).problem, null)
   })
 
   await t.test('never sends twice when the answer is unclear', async () => {

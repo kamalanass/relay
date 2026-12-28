@@ -1,6 +1,6 @@
 const app = document.getElementById('app')
 const tip = document.getElementById('tip')
-const S = { state: null, channel: null, days: 28, metric: 'views', month: null, posts: [] }
+const S = { state: null, channel: null, days: 28, metric: 'views', tiktok: 'views', month: null, posts: [] }
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`)
 const nf = new Intl.NumberFormat('en', { notation: 'compact', maximumFractionDigits: 1 })
@@ -141,7 +141,7 @@ function lineChart(host, points, show) {
     for (let v = low; v <= top + step / 2; v += step) ticks.push(v)
     const every = Math.max(1, Math.ceil(points.length / (W / 90)))
     const path = points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.y).toFixed(1)}`).join('')
-    host.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily values, also listed in the table below">
+    host.innerHTML = `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Daily values">
       ${ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end">${nf.format(v)}</text>`).join('')}
       ${points.map((p, i) => i % every ? '' : `<text x="${x(i)}" y="${H - 6}" text-anchor="${i ? 'middle' : 'start'}">${dayName(p.x)}</text>`).join('')}
       <path d="${path}L${x(points.length - 1)},${y(0)}L${x(0)},${y(0)}Z" fill="var(--wash)"/><path d="${path}" fill="none" stroke="var(--series)" stroke-width="2" stroke-linejoin="round"/>
@@ -250,16 +250,29 @@ const screens = {
   },
 
   async tiktok() {
-    const t = await api('/tiktok')
+    const [t, a] = await Promise.all([api('/tiktok'), api('/tiktok/analytics')])
     const owner = S.state.role === 'owner'
-    const actions = r => !owner ? '' : r.status === 'failed' ? `<button class="plain" data-retry="${esc(r.id)}">Try again</button> <button class="plain danger" data-cancel="${esc(r.id)}">Remove</button>`
-      : r.status === 'published' ? (r.url ? `<a class="plain" href="${esc(r.url)}" target="_blank" rel="noopener">Watch</a>` : '') : `<button class="plain danger" data-cancel="${esc(r.id)}">Cancel</button>`
-    const html = head('TikTok', t.ready ? `Videos go to ${t.account} through Buffer` : '') + `
+    const stats = new Map(a.videos.map(v => [v.id, v.stats]))
+    const names = { views: 'Views', likes: 'Likes', comments: 'Comments', shares: 'Shares' }
+    const actions = r => r.status === 'published' ? (r.url ? `<a class="plain" href="${esc(r.url)}" target="_blank" rel="noopener">Watch</a>` : '') : !owner ? ''
+      : r.status === 'failed' ? `<button class="plain" data-retry="${esc(r.id)}">Try again</button> <button class="plain danger" data-cancel="${esc(r.id)}">Remove</button>` : `<button class="plain danger" data-cancel="${esc(r.id)}">Cancel</button>`
+    const cells = r => {
+      const s = stats.get(r.id)
+      return [...Object.keys(names).map(k => s ? num(s[k]) : '–'), s?.avg_watch_seconds ? `${Math.round(s.avg_watch_seconds)} s` : '–'].map(v => `<td class="num">${v}</td>`).join('')
+    }
+    const html = head('TikTok', t.ready ? `${t.account}, through Buffer.${a.updated_at ? ` Statistics from ${new Date(a.updated_at).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short' })}.` : ''}` : '') + `
       ${t.ready ? '' : `<section class="card"><h2>${t.configured ? 'TikTok needs your attention' : 'Connect TikTok'}</h2>${t.configured ? `<p class="note" style="margin-top:12px">${esc(t.problem)}</p>` : ''}
       <ol class="steps"><li>Create a free account on buffer.com and connect your TikTok account there.</li><li>In Buffer, open Settings, then API, and create a key.</li><li>Add it to the variables of Relay as BUFFER_API_KEY, then deploy.</li></ol></section>`}
-      <section class="card">${t.posts.length ? `<div class="scroll"><table><thead><tr><th>Caption</th><th>When</th><th>Status</th><th></th></tr></thead><tbody>
-      ${t.posts.map(r => `<tr><td>${esc(r.caption.split('\n')[0].slice(0, 110))}${r.message ? `<br><span class="muted">${esc(r.message)}</span>` : ''}</td><td>${dayName(r.publish_at_local)}, ${r.publish_at_local.slice(11)}</td><td><span class="tag ${{ waiting: 'queued', sending: 'uploading' }[r.status] || r.status}">${TAGS[r.status]}</span></td><td class="num">${actions(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><h2>No TikTok posts yet</h2><p>Tick "Also publish on TikTok" when you schedule a video.</p></div>'}</section>`
+      ${t.ready && a.problem ? `<p class="note" style="margin-bottom:16px">${esc(a.problem)}</p>` : ''}
+      ${a.totals.videos ? `<section class="card">${a.totals.videos_with_stats ? `<div class="kpis">${Object.entries(names).map(([k, v]) => `<button data-tiktok="${k}" aria-pressed="${k === S.tiktok}"><span>${v}</span><strong>${num(a.totals[k])}</strong></button>`).join('')}<div><span>Average watched</span><strong>${a.totals.avg_watch_seconds ? `${a.totals.avg_watch_seconds} s` : '–'}</strong></div></div>
+      ${a.daily.length > 1 ? `<div id="chart"></div>` : '<p class="muted">The daily chart starts after the second update.</p>'}
+      <p class="muted" style="margin-top:10px">Totals for videos published through Relay. The chart shows what was gained between two daily updates, calculated by Relay.</p>` : '<div class="empty"><h2>First statistics within a day</h2><p>Buffer updates TikTok statistics once a day.</p></div>'}</section>` : ''}
+      <section class="card">${t.posts.length ? `<div class="scroll"><table><thead><tr><th>Caption</th><th>When</th><th>Status</th>${Object.values(names).map(v => `<th class="num">${v}</th>`).join('')}<th class="num">Average watched</th><th></th></tr></thead><tbody>
+      ${t.posts.map(r => `<tr><td style="min-width:240px">${esc(r.caption.split('\n')[0].slice(0, 90))}${r.message ? `<br><span class="muted">${esc(r.message)}</span>` : ''}</td><td style="white-space:nowrap">${dayName(r.publish_at_local)}, ${r.publish_at_local.slice(11)}</td><td><span class="tag ${{ waiting: 'queued', sending: 'uploading' }[r.status] || r.status}">${TAGS[r.status]}</span></td>${cells(r)}<td class="num">${actions(r)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty"><h2>No TikTok posts yet</h2><p>Tick "Also publish on TikTok" when you schedule a video.</p></div>'}</section>`
     return { html, bind(page) {
+      const chart = page.querySelector('#chart')
+      if (chart) lineChart(chart, a.daily.map(r => ({ x: r.day, y: r[S.tiktok] })), num)
+      page.querySelectorAll('[data-tiktok]').forEach(b => { b.onclick = () => { S.tiktok = b.dataset.tiktok; render() } })
       page.querySelectorAll('[data-retry]').forEach(b => { b.onclick = attempt(async () => { b.disabled = true; await api(`/tiktok/${b.dataset.retry}/retry`, { method: 'POST', body: {} }).finally(() => { b.disabled = false }); render() }) })
       page.querySelectorAll('[data-cancel]').forEach(b => { b.onclick = attempt(async () => { if (!confirm('Remove this TikTok post? YouTube is not changed.')) return; toast((await api(`/tiktok/${b.dataset.cancel}`, { method: 'DELETE' })).note); render() }) })
     } }

@@ -3,6 +3,7 @@ import { config } from './config.js'
 import { all, get, run, now, purgeTokens } from './db.js'
 import * as yt from './youtube.js'
 import * as tiktok from './tiktok.js'
+import { refresh as refreshTikTok } from './tiktok-stats.js'
 import { download, discard, image, mediaPath } from './media.js'
 import { resourceOf, refreshAccess } from './service.js'
 
@@ -107,6 +108,7 @@ async function sweep() {
     const { mtimeMs } = await fs.promises.stat(mediaPath(name))
     if (Date.now() - mtimeMs > 86400000) await discard(name)
   }
+  await refreshTikTok()
   await refreshAccess()
 }
 

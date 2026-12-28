@@ -55,8 +55,9 @@ button:disabled { opacity: .55; cursor: default; }
 .two > .card { margin: 0; }
 .card-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; }
 .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-bottom: 1px solid var(--line); margin: -20px -20px 18px; }
-.kpis button { text-align: left; border: 0; background: none; padding: 16px 18px; cursor: pointer; border-right: 1px solid var(--line); border-bottom: 3px solid transparent; }
-.kpis button:last-child { border-right: 0; }
+.kpis button, .kpis > div { text-align: left; border: 0; background: none; padding: 16px 18px; cursor: pointer; border-right: 1px solid var(--line); border-bottom: 3px solid transparent; }
+.kpis > :last-child { border-right: 0; }
+.kpis > div { cursor: default; }
 .kpis button:hover { background: var(--hover); }
 .kpis button[aria-pressed=true] { border-bottom-color: var(--series); }
 .kpis span { display: block; color: var(--soft); font-size: 13.5px; }
@@ -145,7 +146,7 @@ details summary { cursor: pointer; color: var(--soft); font-size: 14px; margin-t
   .rail .foot { display: none; }
   main.page { padding: 20px 16px 60px; }
   .kpis { grid-template-columns: 1fr 1fr; }
-  .kpis button { border-bottom: 3px solid var(--line); }
+  .kpis button, .kpis > div { border-bottom: 3px solid var(--line); }
   .cal { display: none; }
   .agenda { display: grid; }
   .pair { grid-template-columns: 1fr; }

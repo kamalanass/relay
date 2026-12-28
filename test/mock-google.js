@@ -155,6 +155,15 @@ export function mockBuffer(port) {
       log.created.push(i)
       return send({ data: { createPost: { __typename: 'PostActionSuccess', post: { id, status: 'scheduled' } } } })
     }
+    if (query.includes('posts(')) {
+      const { organizationId, filter } = variables.input
+      if (organizationId !== 'org1' || filter.status[0] !== 'sent' || filter.channelIds[0] !== 'tt1') return send({ data: null, errors: [{ message: 'bad filter' }] })
+      if (log.mode === 'nostats') return send({ data: null, errors: [{ message: 'scope', extensions: { code: 'FORBIDDEN' } }] })
+      const sent = [...posts.values()].filter(p => Date.parse(p.dueAt) <= Date.now() && !p.fail)
+      const start = Number(variables.after || 0)
+      const value = (p, k) => k * (log.growth || 1) * Number(p.id.slice(1))
+      return send({ data: { posts: { edges: sent.slice(start, start + 1).map(p => ({ node: { id: p.id, metricsUpdatedAt: log.freshAt || null, metrics: log.freshAt ? [['views', 100], ['reactions', 10], ['comments', 2], ['shares', 1], ['averageTimeWatched', 0], ['totalTimeWatched', 30]].map(([type, k]) => ({ type, value: type === 'averageTimeWatched' ? 20 : value(p, k) })) : [] } })), pageInfo: { endCursor: String(start + 1), hasNextPage: start + 1 < sent.length } } } })
+    }
     const post = posts.get(variables.input.id)
     if (!post) return send({ data: null, errors: [{ message: 'gone', extensions: { code: 'NOT_FOUND' } }] })
     if (query.includes('deletePost')) { posts.delete(post.id); log.deleted.push(post.id); return send({ data: { deletePost: { __typename: 'DeletePostSuccess', id: post.id } } }) }

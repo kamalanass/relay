@@ -8,7 +8,7 @@ import { directLink, discard, download, mediaPath } from './media.js'
 const PENDING = ['draft', 'waiting', 'sending', 'scheduled']
 const HOUR = 3600000
 
-async function buffer(query, variables, mutation = false) {
+export async function buffer(query, variables, mutation = false) {
   if (!config.buffer.key) throw fail(400, 'TikTok is not set up: add BUFFER_API_KEY to the variables of Relay')
   let res
   let body
@@ -26,7 +26,7 @@ async function buffer(query, variables, mutation = false) {
   if (res.status === 429 || code === 'RATE_LIMIT_EXCEEDED') {
     throw fail(429, 'Buffer asks Relay to slow down', { transient: true, after: Number(res.headers.get('retry-after') || error?.extensions?.retryAfterSeconds) || 900 })
   }
-  if ([401, 403].includes(res.status) || ['UNAUTHORIZED', 'FORBIDDEN'].includes(code)) throw fail(400, 'Buffer refused the key: create a new one and update BUFFER_API_KEY')
+  if ([401, 403].includes(res.status) || ['UNAUTHORIZED', 'FORBIDDEN'].includes(code)) throw fail(400, 'Buffer refused the key: create a new one and update BUFFER_API_KEY', { denied: res.status === 403 || code === 'FORBIDDEN' })
   if (code === 'NOT_FOUND') throw fail(404, 'This post no longer exists in Buffer')
   if (res.status >= 500 || code === 'UNEXPECTED') throw fail(502, 'Buffer has a problem right now', { transient: !mutation, unsure: mutation })
   if (!body.data || (error && !Object.values(body.data).some(Boolean))) throw fail(400, `Buffer refused the request: ${error?.message || res.status}`)
@@ -36,19 +36,19 @@ async function buffer(query, variables, mutation = false) {
 let known = null
 export function forgetAccount() { known = null }
 
-async function account() {
+export async function account() {
   if (known && known.until > Date.now()) return known.value
   const { account: me } = await buffer('query { account { organizations { id } } }')
   const found = []
   for (const { id } of me.organizations) {
     const { channels } = await buffer('query Channels($input: ChannelsInput!) { channels(input: $input) { id name displayName service isDisconnected isLocked } }', { input: { organizationId: id } })
-    found.push(...channels.filter(c => c.service === 'tiktok'))
+    found.push(...channels.filter(c => c.service === 'tiktok').map(c => ({ ...c, organization: id })))
   }
   if (!found.length) throw fail(400, 'No TikTok account is connected in Buffer')
   const usable = found.filter(c => !c.isDisconnected && !c.isLocked)
   if (!usable.length) throw fail(400, 'Buffer lost access to the TikTok account: reconnect it in Buffer')
   if (usable.length > 1) throw fail(400, 'Several TikTok accounts are connected in Buffer: keep only one')
-  const value = { id: usable[0].id, name: usable[0].displayName || usable[0].name }
+  const value = { id: usable[0].id, organization: usable[0].organization, name: usable[0].displayName || usable[0].name }
   known = { value, until: Date.now() + 10 * 60000 }
   return value
 }
@@ -160,6 +160,7 @@ export const release = (postId, draft) =>
 async function remove(row) {
   await withdraw(row)
   if (row.source_type === 'file') await discard(row.source)
+  run('DELETE FROM tiktok_stats WHERE tiktok_id=?', row.id)
   run('DELETE FROM tiktoks WHERE id=?', row.id)
 }
 

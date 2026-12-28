@@ -31,6 +31,11 @@ CREATE TABLE IF NOT EXISTS tiktoks (
 );
 CREATE INDEX IF NOT EXISTS tiktoks_status ON tiktoks(status, publish_at);
 CREATE INDEX IF NOT EXISTS tiktoks_post ON tiktoks(post_id);
+CREATE TABLE IF NOT EXISTS tiktok_stats (
+  tiktok_id TEXT NOT NULL, day TEXT NOT NULL, updated_at TEXT NOT NULL, views INTEGER NOT NULL, likes INTEGER NOT NULL,
+  comments INTEGER NOT NULL, shares INTEGER NOT NULL, watch_seconds REAL NOT NULL, watch_minutes REAL NOT NULL,
+  PRIMARY KEY (tiktok_id, day)
+);
 CREATE TABLE IF NOT EXISTS competitors (
   channel_id TEXT NOT NULL, yt_id TEXT NOT NULL, title TEXT NOT NULL, handle TEXT, thumb TEXT, uploads TEXT,
   PRIMARY KEY (channel_id, yt_id)

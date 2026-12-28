@@ -70,6 +70,8 @@ TikTok only lets approved apps publish publicly, and it does not approve apps ma
 
 Then tick "Also publish on TikTok" when scheduling, or ask Claude to use `tiktok: true`. Buffer downloads each video from a private link that expires.
 
+The TikTok page also shows views, likes, comments, shares and average watch time. Buffer updates them once a day and stops 30 days after publishing. Relay keeps the daily history.
+
 ## Part 3. The YouTube audit
 
 YouTube keeps every video uploaded by a new API project private until the project passes a free compliance audit. Analytics, competitors and planning work without it.
