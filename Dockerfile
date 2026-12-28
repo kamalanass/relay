@@ -1,0 +1,11 @@
+FROM node:22-slim
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+COPY src ./src
+COPY public ./public
+RUN mkdir /data && chown node:node /data
+ENV DATA_DIR=/data PORT=8080
+USER node
+EXPOSE 8080
+CMD ["npm", "start"]
